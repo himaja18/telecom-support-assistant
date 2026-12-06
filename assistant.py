@@ -26,6 +26,11 @@ article_vectors = {name: embed(text) for name, text in articles.items()}
 question = input("Your question: ")
 question_vector = embed(question)
 best = max(article_vectors, key=lambda name: similarity(question_vector, article_vectors[name]))
+best_score = similarity(question_vector, article_vectors[best])
+
+if best_score < 0.6:
+    print("Sorry, I can't help with that. A support agent will contact you.")
+    exit()
 
 # Step 2: give Gemini the question plus that article, and ask for an answer
 instructions = (
