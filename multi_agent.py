@@ -1,4 +1,6 @@
 import os
+import json
+from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -9,6 +11,7 @@ client = OpenAI(
 )
 
 
+# ---------- Agent 1: Router ----------
 def router_agent(question):
     # Job: decide what the question is about, in one word
     instructions = (
@@ -27,5 +30,46 @@ def router_agent(question):
     return response.choices[0].message.content.strip().lower()
 
 
+# ---------- Tools the finder uses ----------
+def embed(text):
+    response = client.embeddings.create(model="gemini-embedding-001", input=text)
+    return response.data[0].embedding
+
+
+def similarity(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    size_a = sum(x * x for x in a) ** 0.5
+    size_b = sum(y * y for y in b) ** 0.5
+    return dot / (size_a * size_b)
+
+
+articles = {f.name: f.read_text() for f in Path("data/articles").glob("*.md")}
+
+saved_file = Path("embeddings.json")
+if saved_file.exists():
+    article_vectors = json.loads(saved_file.read_text())
+else:
+    article_vectors = {name: embed(text) for name, text in articles.items()}
+    saved_file.write_text(json.dumps(article_vectors))
+
+
+# ---------- Agent 2: Finder ----------
+def finder_agent(question):
+    # Job: find the best matching article and its score
+    question_vector = embed(question)
+    best = max(article_vectors, key=lambda name: similarity(question_vector, article_vectors[name]))
+    score = similarity(question_vector, article_vectors[best])
+    return best, score
+
+
+# ---------- Try the team so far ----------
 question = input("Your question: ")
-print("Router says:", router_agent(question))
+
+topic = router_agent(question)
+print("Router says:", topic)
+
+if topic == "other":
+    print("Sorry, I can't help with that. A support agent will contact you.")
+else:
+    best, score = finder_agent(question)
+    print("Finder found:", best, "with score", round(score, 3))
