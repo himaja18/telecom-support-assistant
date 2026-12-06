@@ -79,6 +79,24 @@ def writer_agent(question, article_name):
     )
     return response.choices[0].message.content
 
+# ---------- Agent 4: Checker ----------
+def checker_agent(answer, article_name):
+    # Job: confirm every fact in the answer comes from the article
+    instructions = (
+        "You are the checker of a telecom support team. Compare the answer with the article. "
+        "Reply with exactly one word: pass if every fact in the answer comes from the article, "
+        "or fail if the answer adds or changes any fact."
+    )
+    prompt = f"Article:\n{articles[article_name]}\n\nAnswer:\n{answer}"
+    response = client.chat.completions.create(
+        model="gemini-3.8-flash",
+        messages=[
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": prompt},
+        ],
+    )
+    return response.choices[0].message.content.strip().strip(".").lower()
+
 # ---------- Try the team so far ----------
 question = input("Your question: ")
 
@@ -95,5 +113,11 @@ else:
         print("Sorry, I couldn't find a good match. A support agent will contact you.")
     else:
         answer = writer_agent(question, best)
-        print("\nAnswer:", answer)
-        print("Source:", best)
+        verdict = checker_agent(answer, best)
+        print("Checker says:", verdict)
+
+        if verdict == "pass":
+            print("\nAnswer:", answer)
+            print("Source:", best)
+        else:
+            print("Sorry, I couldn't confirm the answer. A support agent will contact you.")
