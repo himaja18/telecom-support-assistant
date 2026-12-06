@@ -61,6 +61,23 @@ def finder_agent(question):
     score = similarity(question_vector, article_vectors[best])
     return best, score
 
+# ---------- Agent 3: Writer ----------
+def writer_agent(question, article_name):
+    # Job: write a clear answer using only the article
+    instructions = (
+        "You are the writer of a telecom support team. Answer the customer's question "
+        "using only the article below. Keep it short and easy to follow. "
+        "If the article does not answer the question, say so."
+    )
+    prompt = f"Article ({article_name}):\n{articles[article_name]}\n\nCustomer question: {question}"
+    response = client.chat.completions.create(
+        model="gemini-3.8-flash",
+        messages=[
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": prompt},
+        ],
+    )
+    return response.choices[0].message.content
 
 # ---------- Try the team so far ----------
 question = input("Your question: ")
@@ -73,3 +90,10 @@ if topic == "other":
 else:
     best, score = finder_agent(question)
     print("Finder found:", best, "with score", round(score, 3))
+
+    if score < 0.6:
+        print("Sorry, I couldn't find a good match. A support agent will contact you.")
+    else:
+        answer = writer_agent(question, best)
+        print("\nAnswer:", answer)
+        print("Source:", best)
