@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -21,8 +22,15 @@ def similarity(a, b):
 
 # Step 1: find the best article (same as smart_search.py)
 articles = {f.name: f.read_text() for f in Path("data/articles").glob("*.md")}
-article_vectors = {name: embed(text) for name, text in articles.items()}
+saved_file = Path("embeddings.json")
 
+if saved_file.exists():
+    # Tuesday: the file is there, so read the saved numbers
+    article_vectors = json.loads(saved_file.read_text())
+else:
+    # Monday: no file yet, so ask Gemini, then save the numbers
+    article_vectors = {name: embed(text) for name, text in articles.items()}
+    saved_file.write_text(json.dumps(article_vectors))
 question = input("Your question: ")
 question_vector = embed(question)
 best = max(article_vectors, key=lambda name: similarity(question_vector, article_vectors[name]))
